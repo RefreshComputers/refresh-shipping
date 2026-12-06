@@ -1,0 +1,8 @@
+{
+  "version": "1.0",
+  "file": "app.js",
+  "sha256": "4488ee8015cfe85b24235aa76fd924be79c6b4ccb79eee118456e48022e40de1",
+  "bytes": 25434,
+  "built": "2026-12-06T12:10:03.440Z",
+  "notice": "Shipping labels app is live (test mode until FedEx/USPS are connected)."
+}
