@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refresh Computers – Shipping Labels (loading…)</title>
+<!--
+  Refresh Computers – Shipping Labels LAUNCHER PAGE (launcher v1.0). Open in Google Chrome.
+  This small file does not change. Each time it opens, it downloads the newest shipping app from
+    APP_BASE (below) + version.json  ->  app.js
+  saves a copy in this browser, and runs it. If the internet is down it runs the saved copy, and
+  if there is no saved copy it runs the app.js file kept next to this file.
+  No keys are in these files. The staff key stays in this browser (localStorage);
+  carrier, Woo and RepairShopr keys live only in the shipping API.
+-->
+<style>
+  body { margin:0; font: 15px/1.4 Arial, Helvetica, sans-serif; background:#f4f5f7; color:#111; }
+  #rs-boot { max-width:640px; margin:60px auto; padding:18px 22px; background:#fff; border:1px solid #ddd; border-radius:8px; }
+  #rs-boot.err { border-color:#b3261e; background:#fdecea; }
+  #rs-boot small { color:#666; }
+</style>
+</head>
+<body>
+<div id="rs-boot"><b>Refresh Computers – Shipping Labels</b><br>Loading the shipping app… <small id="rs-boot-msg"></small></div>
+<script>
+(function () {
+  "use strict";
+  var STUB_VERSION = "1.0";
+  var APP_BASE = "https://refreshcomputers.github.io/refresh-shipping/";   // <- where publish.sh puts app.js + version.json
+  var LS_CODE = "refreshShip.app.code", LS_META = "refreshShip.app.meta";
+  var TIMEOUT_MS = 8000;
+
+  // Testing only: ?appBase=http://localhost:PORT/ (or 127.0.0.1) points this page at a local test server.
+  try {
+    var qb = new URLSearchParams(location.search).get("appBase");
+    if (qb && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(qb)) APP_BASE = qb;
+  } catch (e) {}
+
+  var bootMsg = function (t) { var m = document.getElementById("rs-boot-msg"); if (m) m.textContent = t; };
+  var fail = function (html) { var b = document.getElementById("rs-boot"); if (b) { b.className = "err"; b.innerHTML = html; } };
+  var readMeta = function () { try { return JSON.parse(localStorage.getItem(LS_META) || "null"); } catch (e) { return null; } };
+
+  function get(url, asJson) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, TIMEOUT_MS);
+    return fetch(url, { cache: "no-store", signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) throw new Error("HTTP " + r.status + " for " + url);
+      return asJson ? r.json() : r.text();
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+  function sha256(text) {
+    if (!(window.crypto && crypto.subtle)) return Promise.resolve(null);
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  }
+  function run(code, info) {
+    window.RS_BOOT = info;
+    var s = document.createElement("script");
+    s.textContent = code + "\n//# sourceURL=refresh-shipping-app.js";
+    document.body.appendChild(s);
+  }
+  function runBundled(reason) {             // last resort: app.js next to this file (shipped in the zip)
+    bootMsg("(offline – using the copy in this folder)");
+    window.RS_BOOT = { source: "the app.js file in this folder", stub: STUB_VERSION,
+      notice: "Couldn't download the latest shipping app (" + reason + "). Using the copy in this folder. Buying labels needs the internet, so check the connection." };
+    var s = document.createElement("script");
+    s.src = "app.js";
+    s.onerror = function () {
+      fail("<b>The shipping app could not be loaded.</b><br>It could not be downloaded (" + reason.replace(/</g, "&lt;") +
+        ") and there is no app.js file next to ship.html.<br><br>Check the internet connection, then close and reopen Shipping Labels. " +
+        "If it keeps happening, ask your manager.<br><small>Launcher v" + STUB_VERSION + "</small>");
+    };
+    document.body.appendChild(s);
+  }
+
+  var cached = localStorage.getItem(LS_CODE), meta = readMeta();
+  bootMsg("(checking for updates)");
+  get(APP_BASE + "version.json?t=" + Date.now(), true).then(function (v) {
+    if (!v || !v.version || !v.sha256) throw new Error("version.json is not valid");
+    if (cached && meta && meta.sha256 === v.sha256) {           // already have this exact version
+      run(cached, { source: "saved copy (up to date)", stub: STUB_VERSION, notice: v.notice || "" });
+      return;
+    }
+    bootMsg("(downloading v" + v.version + ")");
+    return get(APP_BASE + (v.file || "app.js") + "?v=" + encodeURIComponent(v.sha256.slice(0, 16)), false).then(function (code) {
+      return sha256(code).then(function (h) {
+        if (h && h !== v.sha256) throw new Error("download was incomplete (checksum mismatch)");
+        try {
+          localStorage.setItem(LS_CODE, code);
+          localStorage.setItem(LS_META, JSON.stringify({ version: v.version, sha256: v.sha256, saved: new Date().toISOString() }));
+        } catch (e) { /* storage full: still run it */ }
+        run(code, { source: "online (" + APP_BASE + ")", stub: STUB_VERSION, notice: v.notice || "",
+          updatedFrom: meta && meta.version ? meta.version : "" });
+      });
+    });
+  }).catch(function (e) {
+    var reason = (e && e.name === "AbortError") ? "timed out" : String((e && e.message) || e);
+    if (cached) {
+      run(cached, { source: "saved copy (offline)", stub: STUB_VERSION,
+        notice: "Couldn't check for updates (" + reason + "), so this is the saved copy v" + ((meta && meta.version) || "?") + ". Buying labels needs the internet." });
+    } else runBundled(reason);
+  });
+})();
+</script>
+</body>
+</html>
