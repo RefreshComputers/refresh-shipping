@@ -1,4 +1,4 @@
-/* Refresh Computers – Shipping Labels app v1.1. Built from src/ship-app.html.
+/* Refresh Computers – Shipping Labels app v1.2. Built from src/ship-app.html.
    Loaded by the ship.html launcher page. Contains no secrets: the staff key stays in this browser and carrier keys live only in the shipping API. */
 (function () {
   var st = document.createElement("style"); st.id = "rs-app-css"; st.textContent = "\n  * { box-sizing: border-box; }\n  body { margin:0; font: 15px/1.4 Arial, Helvetica, sans-serif; background:#f4f5f7; color:#111; }\n  header { background:#0b3d6e; color:#fff; padding:10px 18px; display:flex; align-items:center; gap:14px; }\n  header h1 { font-size:19px; margin:0; flex:1; }\n  header .ver { font-size:12px; opacity:.8; cursor:help; }\n  header button { background:transparent; border:1px solid #fff8; color:#fff; padding:4px 10px; border-radius:4px; cursor:pointer; }\n  main { max-width:1000px; margin:0 auto; padding:14px 18px 60px; }\n  .card { background:#fff; border:1px solid #ddd; border-radius:8px; padding:14px 16px; margin:12px 0; }\n  .card h2 { font-size:16px; margin:0 0 10px; }\n  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }\n  label { display:block; font-size:12px; color:#444; margin-bottom:3px; }\n  input, select { font:inherit; padding:6px 8px; border:1px solid #bbb; border-radius:4px; }\n  input.small { width:80px; } input.mid { width:160px; } input.wide { width:320px; }\n  button.primary { background:#0b6e3d; color:#fff; border:0; padding:9px 18px; border-radius:5px; font-size:15px; cursor:pointer; }\n  button.primary:disabled { background:#9bb; cursor:not-allowed; }\n  button.sec { background:#eef; border:1px solid #99b; padding:6px 12px; border-radius:5px; cursor:pointer; }\n  .banner { padding:9px 12px; border-radius:6px; margin:8px 0; }\n  .test { background:#fff3cd; border:1px solid #e0b100; }\n  .err { background:#fdecea; border:1px solid #b3261e; color:#7a1610; }\n  .warn { background:#fff3cd; border:1px solid #e0b100; }\n  .strong { background:#fdecea; border:2px solid #b3261e; }\n  .ok { background:#e8f5e9; border:1px solid #2e7d32; }\n  .info { background:#e8f0fe; border:1px solid #4a78c2; }\n  .src { display:inline-block; background:#e8f0fe; border:1px solid #4a78c2; border-radius:12px; padding:1px 9px; font-size:12px; }\n  table { border-collapse:collapse; width:100%; }\n  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #eee; }\n  tr.rec { background:#e8f5e9; } tr.sel { outline:2px solid #0b6e3d; }\n  .badge { background:#0b6e3d; color:#fff; border-radius:10px; padding:1px 8px; font-size:12px; margin-left:6px; }\n  .muted { color:#666; font-size:13px; }\n  pre.raw { background:#f7f7f7; border:1px solid #eee; padding:6px 8px; font-size:12px; white-space:pre-wrap; margin:6px 0 0; }\n  iframe.label { width:4.3in; height:6.4in; border:1px solid #999; background:#fff; }\n  .hidden { display:none !important; }\n  .grid { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:8px 12px; }\n  .grid .span2 { grid-column: span 2; } .grid input { width:100%; }\n  @media print { header, main > *:not(#printArea) { display:none !important; } }\n";
@@ -10,7 +10,7 @@
 })();
 (function () {
 "use strict";
-const APP_VERSION = "1.1";
+const APP_VERSION = "1.2";
 const DEFAULT_API = "https://refresh-shipping-api.dave-58c.workers.dev";   // not a secret; the staff key is typed once per PC
 const LS = { api: "refreshShip.api", key: "refreshShip.staffKey", name: "refreshShip.employee", last: "refreshShip.lastPkg" };
 const $ = id => document.getElementById(id);
@@ -114,7 +114,7 @@ async function getRates() {
   state.selected = null; state.suiteAck = false; state.priceKey = null;
   try {
     const j = await api("/api/rates", { carrier: $("carrier").value, address: readAddr(), pkg: pkg(), includeFlat: $("includeFlat").checked, residentialOverride: state.classChoice || undefined,
-      order: { source: o.source, number: o.number, id: o.id, total: o.total, rsInvoiceId: o.rsInvoice ? o.rsInvoice.id : null } });
+      order: { source: o.source, number: o.number, id: o.id, total: o.total, contents: o.contents, rsInvoiceId: o.rsInvoice ? o.rsInvoice.id : null } });
     state.rates = j; state.dirty = false; show("addrDirty", false); msg("formMsg", "", "");
     renderCheck(j); renderRates(j); show("reviewCard"); show("labelCard", false); updateReview();
   } catch (e) { msg("formMsg", "err", esc(e.message)); }
@@ -165,7 +165,7 @@ function renderRates(j) {
   $("rateErrors").innerHTML = (j.errors || []).filter(e => e.step !== "address validation").map(e => `<div class="banner err">${e.carrier === "fedex" ? "FedEx" : "USPS"}: ${esc(e.error)}</div>`).join("") + (j.notes || []).map(n => `<div class="banner warn">${esc(n)}</div>`).join("");
   if (j.recommendation) { $("recReason").textContent = "Recommended: " + j.recommendation.reason; show("recReason"); } else show("recReason", false);
   $("rateRows").innerHTML = j.rates.length ? j.rates.map((r, i) => `<tr class="${r.recommended ? "rec" : ""}" data-i="${i}"><td><input type="radio" name="rate" value="${i}" ${r.recommended ? "checked" : ""}></td>` +
-    `<td>${esc(r.carrierName)}</td><td>${esc(r.service)}${r.recommended ? '<span class="badge">Recommended</span>' : ""}${r.flatRate ? ' <span class="muted">(only in that USPS box)</span>' : ""}</td><td>${esc(r.delivery || "")}</td><td><b>${money(r.price)}</b>${r.listPrice ? ` <span class="muted" title="FedEx's standard list price. The website charges customers the account price (the bold one), not this.">list ${money(r.listPrice)}</span>` : ""}</td></tr>`).join("")
+    `<td>${esc(r.carrierName)}</td><td>${esc(r.service)}${r.recommended ? '<span class="badge">Recommended</span>' : ""}${r.carrier === "fedex" && r.buyable === false ? ' <span class="muted" title="FedEx has only approved our label format for Ground / Home Delivery so far. You can quote this price, but the app cannot buy this label yet.">(price only – label not approved yet)</span>' : ""}${r.flatRate ? ' <span class="muted">(only in that USPS box)</span>' : ""}</td><td>${esc(r.delivery || "")}</td><td><b>${money(r.price)}</b>${r.listPrice ? ` <span class="muted" title="FedEx's standard list price. The website charges customers the account price (the bold one), not this.">list ${money(r.listPrice)}</span>` : ""}</td></tr>`).join("")
     : `<tr><td colspan="5">No rates came back.</td></tr>`;
   document.querySelectorAll("input[name=rate]").forEach(x => x.onchange = () => { state.selected = j.rates[Number(x.value)]; updateReview(); });
   state.selected = j.rates.find(r => r.recommended) || null;
@@ -179,6 +179,7 @@ function blockers() {
   if (state.dirty) b.push("The address changed. Re-check address and rates.");
   if (!state.selected) b.push("Pick a rate.");
   if (state.rates && state.rates.suite && state.rates.suite.warn && !state.suiteAck) b.push("Add the suite/apartment number, or tick the box saying none is needed.");
+  if (state.selected && state.selected.carrier === "fedex" && state.selected.buyable === false) b.push(state.selected.service + " labels can't be bought in the app yet (FedEx approved Ground / Home Delivery only). Pick a Ground option, or buy this one on fedex.com.");
   if (state.selected && state.selected.carrier === "fedex" && state.rates.residential && state.rates.residential.confirm && !state.classConfirmed) b.push("Choose Home or Business.");
   return b;
 }
@@ -189,12 +190,12 @@ function renderShipPrice() {
   if (!s) { box.innerHTML = ""; state.priceKey = null; return; }
   if (o.source !== "rs") { box.innerHTML = o.rsInvoice ? `<div class="muted">The customer's shipping charge from the website order is already on the RepairShopr invoice. The app will only add the tracking number to its description; it never changes prices.</div>` : ""; return; }
   const key = s.key || (s.carrier + ":" + s.serviceType);
-  const line = o.shippingLine, cur = line ? Number(line.price) || 0 : 0;
-  if (state.priceKey !== key) { state.priceKey = key; state.custPrice = Number(s.price).toFixed(2); }
+  const line = o.shippingLine, cur = line ? Number(line.price) || 0 : 0, pk = (state.rates && state.rates.pkg) || pkg();
+  if (state.priceKey !== key) { state.priceKey = key; state.custPrice = Number(s.customerPrice != null ? s.customerPrice : s.price).toFixed(2); }
   if (cur > 0) { box.innerHTML = `<div class="banner info">This invoice already has a Shipping line of <b>${money(cur)}</b>. The app will leave that price as is and only add the tracking number to its description.</div>`; return; }
   const free = Number(o.total) >= 300 ? `<div class="muted">Heads up: on the website, orders of $300 or more (before discounts) ship free. Set the price to 0 if this one should too.</div>` : "";
   box.innerHTML = `<label><b>Shipping price on the invoice</b> (taxable) $ <input id="custPrice" type="number" min="0" max="1000" step="0.01" style="width:90px" value="${esc(state.custPrice)}"></label> ` +
-    `<span class="muted">Filled with what the website would charge a customer for ${esc(s.service)}. Change it if needed. 0 leaves the price blank.</span>${free}`;
+    `<span class="muted">Filled with what the website would charge a customer for ${esc(s.service)}: the FedEx account rate for ${esc(pk.weightLb)} lb, ${esc(pk.length)} × ${esc(pk.width)} × ${esc(pk.height)} in${s.customerPriceNote ? ", " + esc(s.customerPriceNote) : ""}. Change it if needed. 0 leaves the price blank.</span>${free}`;
   $("custPrice").oninput = e => { state.custPrice = e.target.value; };
 }
 function updateReview() {

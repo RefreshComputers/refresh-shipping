@@ -1,8 +1,8 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "file": "app.js",
-  "sha256": "9cc6a66dab819391ed5bcf4f925349463f3c11867ce57b116e29b3a8db36fc57",
-  "bytes": 28017,
-  "built": "2026-12-09T20:14:14.042Z",
-  "notice": "v1.1: for RepairShopr-only invoices the Shipping price now fills in with what the website would charge (you can change it)."
+  "sha256": "7d5dfa60a0f5ed6fc6d1199166873f8dabe19494d40fe013b40c73125ead01ae",
+  "bytes": 28848,
+  "built": "2026-12-09T21:27:54.191Z",
+  "notice": "v1.2: all FedEx services are now listed (Express/2Day/Overnight show a price; only Ground/Home Delivery labels can be bought for now). RepairShopr-only Shipping price = FedEx account rate incl. declared-value fee."
 }
